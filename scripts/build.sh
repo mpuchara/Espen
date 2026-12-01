@@ -69,6 +69,8 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Itests/stubs tests/test_wake_
 /tmp/espen-wake-engine-test
 c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/test_face_engine.cc -o /tmp/espen-face-test
 /tmp/espen-face-test
+c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/test_ala_eye_motion.cc -o /tmp/ala-eye-motion-test
+/tmp/ala-eye-motion-test
 c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/test_speech_onset.cc -o /tmp/espen-speech-test
 /tmp/espen-speech-test
 c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/test_ala_speech_preroll.cc -o /tmp/ala-preroll-test
