@@ -4,6 +4,7 @@
 #include "button.h"
 #include "config.h"
 #include "face_engine.h"
+#include "ala_eye_motion.h"
 #include "ala_behavior_engine.h"
 #include "ala_play_games.h"
 #include "ala_magic_story.h"
@@ -2613,6 +2614,8 @@ class EspenDisplay : public LcdDisplay {
     }
     lv_obj_t* shapes_[14]={};
     lv_obj_t* symbols_[2]={};
+    lv_obj_t* pupils_[2]={};
+    espen::PupilGeometry pupil_geometry_[2]{};
     lv_obj_t* sleep_label_=nullptr;
     lv_timer_t* face_timer_=nullptr;
     lv_obj_t* persona_label_=nullptr;
@@ -2816,6 +2819,13 @@ class EspenDisplay : public LcdDisplay {
         for(int i=0;i<14;++i) {
             shapes_[i]=lv_obj_create(face_);Solid(shapes_[i],0x63E6FF,i<3?20:6);
             if(i>=3) Hide(shapes_[i],true);
+        }
+        // Pupils are passive children of the existing eyes, clipped by them.
+        // No extra timer or drawing surface; heart/star eyes remain separate.
+        for(int i=0;i<2;++i) {
+            pupils_[i]=lv_obj_create(shapes_[i]);
+            Solid(pupils_[i],0x09141D,LV_RADIUS_CIRCLE);
+            Hide(pupils_[i],true);
         }
         // Four tiny face-side twinkles for the story; reuse objects each frame.
         // No animation timers, heap churn, bitmaps or separate render pipeline.
@@ -3195,10 +3205,34 @@ class EspenDisplay : public LcdDisplay {
                 wave_h_[i]=h;
             }
         }
+        // Keep the existing expressive face authoritative. New pupil motion
+        // is allowed only on ordinary eyes, not manual/emotional/sleep poses.
+        using espen::EyeMotionMode;
+        EyeMotionMode eye_mode=EyeMotionMode::Hidden;
+        if(!standby && !f.asleep && !decision.phone_locked && p.accent==espen::Accent::None &&
+           (f.mood==espen::Mood::Neutral ||
+            (phase==Phase::Listening && f.mood==espen::Mood::Happy))) {
+            if(touch_active_) eye_mode=EyeMotionMode::Touch;
+            else if(listening) eye_mode=EyeMotionMode::Listening;
+            else if(phase==Phase::Speaking) eye_mode=EyeMotionMode::Speaking;
+            else if(phase==Phase::Idle) eye_mode=EyeMotionMode::Idle;
+        } else if(!standby && !f.asleep && !decision.phone_locked &&
+                  phase==Phase::Thinking && f.mood==espen::Mood::Thinking &&
+                  p.accent==espen::Accent::Dots) {
+            eye_mode=EyeMotionMode::Thinking;
+        }
         for(int i=0;i<2;++i) {
             int cx=(i==0?111:273)+gaze_x+shift;
             int h=i==0?f.eye_left:f.eye_right;
             Shape(i,cx-p.eye_w/2,104-h/2+f.gaze_y+f.bob,p.eye_w,h,i==0?p.tilt:-p.tilt);
+            const auto pg=espen::PupilAt(eye_mode,now,i,geometry_[i].w,h,f.gaze_x,f.gaze_y);
+            Hide(pupils_[i],!pg.visible);
+            if(pg.visible) {
+                auto& old=pupil_geometry_[i];
+                if(pg.w!=old.w||pg.h!=old.h) lv_obj_set_size(pupils_[i],pg.w,pg.h);
+                if(pg.x!=old.x||pg.y!=old.y) lv_obj_set_pos(pupils_[i],pg.x,pg.y);
+                old=pg;
+            }
             bool brow=!f.asleep&&(p.brow!=0||p.tilt!=0);
             Hide(shapes_[5+i],!brow);
             if(brow)Shape(5+i,cx-35,61+p.brow/2+f.gaze_y+f.bob,70,7,i==0?p.tilt:-p.tilt);
